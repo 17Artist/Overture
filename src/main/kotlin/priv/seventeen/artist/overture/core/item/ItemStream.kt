@@ -26,6 +26,7 @@ import priv.seventeen.artist.overture.api.event.ItemReleaseEvent
 import priv.seventeen.artist.overture.core.meta.Meta
 import priv.seventeen.artist.overture.core.meta.MetaRegistry
 import priv.seventeen.artist.overture.core.diagnostic.BuildDiagnosticsStore
+import priv.seventeen.artist.overture.core.display.DisplayNbtWriter
 
 /**
  * 物品流 — 运行时物品实例
@@ -191,11 +192,11 @@ open class ItemStream(sourceItem: ItemStack) {
      * 这是生成物品的标准出口
      *
      * 流程：
-     * 1. 触发 Release 事件 → Meta 写入 ItemMeta，Display 构建 name/lore
+     * 1. 触发 Release 事件 → Meta 写入 ItemMeta，Display 构建 name/lore/render NBT
      * 2. setItemMeta → Bukkit 层数据（display/enchant/attribute）写入 ItemStack
      * 3. 从 ItemStack 重新读取完整 NBT（包含 Bukkit 刚写入的 display 等）
-     * 4. 把 overture 节点合并到这份最新 NBT 上
-     * 5. saveTo → 最终 ItemStack 同时包含 display 和 overture 数据
+     * 4. 把 Release 阶段更新的 overture 与 render 节点合并到这份最新 NBT 上
+     * 5. saveTo → 最终 ItemStack 同时包含 display、overture 和 render 数据
      */
     fun toItemStack(player: Player? = null): ItemStack {
         // 先应用 sourceTag 中的 native/overture 修改。Asteroid 1.2.2 的 saveTo
@@ -214,8 +215,9 @@ open class ItemStream(sourceItem: ItemStack) {
         //    此时包含 Bukkit 写入的 display.Name, display.Lore, Enchantments 等
         val freshTag = ItemTag.fromItemStack(taggedItem)
 
-        // 4. Release 动作可能在 save() 之后修改 overture 实例数据，只合并该命名空间。
+        // 4. Release 动作可能在 save() 之后修改实例数据和展示 NBT，只同步各自拥有的根节点。
         mergeOvertureStateAfterRelease(freshTag, sourceTag)
+        mergeDisplayNbtAfterRelease(freshTag, sourceTag)
 
         // 5. saveTo 写入最终 ItemStack（同时包含最新 Bukkit Meta 和 overture 数据）
         val result = freshTag.saveTo(taggedItem)
@@ -242,4 +244,17 @@ open class ItemStream(sourceItem: ItemStack) {
 internal fun mergeOvertureStateAfterRelease(freshTag: ItemTag, releaseTag: ItemTag) {
     val overture = releaseTag[ItemKey.ROOT] ?: return
     freshTag[ItemKey.ROOT] = overture.clone()
+}
+
+/**
+ * Display 在 Release 阶段生成 `render`，此时首次 NBT 保存已经完成；这里把展示产物同步到最终物品，
+ * 并在新方案不再提供 NBT 时移除旧节点。
+ */
+internal fun mergeDisplayNbtAfterRelease(freshTag: ItemTag, releaseTag: ItemTag) {
+    val render = releaseTag[DisplayNbtWriter.ROOT_KEY]
+    if (render == null) {
+        freshTag.remove(DisplayNbtWriter.ROOT_KEY)
+    } else {
+        freshTag[DisplayNbtWriter.ROOT_KEY] = render.clone()
+    }
 }

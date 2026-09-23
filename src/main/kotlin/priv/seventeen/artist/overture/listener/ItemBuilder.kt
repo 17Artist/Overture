@@ -30,6 +30,7 @@ import priv.seventeen.artist.overture.core.action.ItemActionDispatcher
 import priv.seventeen.artist.overture.core.action.OvertureTriggers
 import priv.seventeen.artist.overture.core.display.ConditionalDisplay
 import priv.seventeen.artist.overture.core.display.Display
+import priv.seventeen.artist.overture.core.display.DisplayNbtWriter
 import priv.seventeen.artist.overture.core.display.RenderEntryRegistry
 import priv.seventeen.artist.overture.core.item.ItemSignal
 import priv.seventeen.artist.overture.core.item.ItemStream
@@ -222,9 +223,9 @@ object ItemBuilder {
         val displayEvent = ItemReleaseEvent.Display(player, stream, stream.nameVars, stream.loreVars)
         Bukkit.getPluginManager().callEvent(displayEvent)
 
-        // 第三方自定义条目：名称取第一行，Lore 保留完整列表；同一个 key 只执行一次回调。
-        val nameEntries = display.structureName.variableNames
-        val loreEntries = display.structureLore.listVariableNames
+        // 第三方自定义条目：单值位置取第一行，列表位置保留完整结果；同一个 key 只执行一次回调。
+        val nameEntries = display.structureName.variableNames + display.nbtSingleVariableNames
+        val loreEntries = display.structureLore.listVariableNames + display.nbtListVariableNames
         val renderedEntries = RenderEntryRegistry.render(
             nameEntries + loreEntries,
             player,
@@ -243,6 +244,7 @@ object ItemBuilder {
 
         // 构建展示
         val product = display.build(stream.nameVars, stream.loreVars.mapValues { it.value.toList() })
+        DisplayNbtWriter.write(stream.sourceTag, product.nbt)
 
         // 普通交互重建必须刷新名称/Lore；只有版本更新检查才按 !! 锁定语义
         // 保留未锁定字段。过去仅判断 updating，导致数据已更新而展示永久停留在旧值。
@@ -262,6 +264,7 @@ object ItemBuilder {
         itemDef: OvertureItem,
         itemMeta: ItemMeta
     ) {
+        stream.sourceTag.remove(DisplayNbtWriter.ROOT_KEY)
         if (!stream.updating) return
         if (itemDef.nameLocked) itemMeta.setDisplayName(null)
         if (itemDef.loreLocked) itemMeta.lore = null

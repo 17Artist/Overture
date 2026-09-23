@@ -21,7 +21,7 @@ import priv.seventeen.artist.overture.util.ColorUtil
 
 /**
  * 展示方案
- * 定义物品名称和描述的模板结构
+ * 定义物品名称、描述和客户端渲染 NBT 的模板结构
  */
 class Display(
     /** 展示方案 ID */
@@ -38,17 +38,71 @@ class Display(
         config.getStringList("lore").map { ColorUtil.colored(it) }
     )
 
+    private val nbtTemplates: Map<String, NbtTemplate> = loadNbtTemplates()
+
+    /** `nbt` 单值模板中使用的变量。 */
+    val nbtSingleVariableNames: Set<String> = nbtTemplates.values
+        .filterIsInstance<NbtTemplate.Text>()
+        .flatMapTo(linkedSetOf()) { it.structure.variableNames }
+
+    /** `nbt` 列表模板中使用的变量。 */
+    val nbtListVariableNames: Set<String> = nbtTemplates.values
+        .filterIsInstance<NbtTemplate.TextList>()
+        .flatMapTo(linkedSetOf()) { it.structure.variableNames }
+
     /**
      * 构建展示产物
-     * @param nameVars 名称变量
-     * @param loreVars 描述变量
+     * @param nameVars 单值变量
+     * @param loreVars 列表变量
      */
     fun build(nameVars: Map<String, String>, loreVars: Map<String, List<String>>): DisplayProduct {
         val name = structureName.build(nameVars)
         // 创建可变副本用于展开消费
         val mutableLoreVars = loreVars.mapValues { it.value.toMutableList() }.toMutableMap()
         val lore = structureLore.build(mutableLoreVars)
-        return DisplayProduct(name, lore)
+        val nbt = nbtTemplates.mapValues { (_, template) ->
+            when (template) {
+                is NbtTemplate.Text -> DisplayNbtValue.Text(template.structure.build(nameVars) ?: "")
+                is NbtTemplate.TextList -> DisplayNbtValue.TextList(
+                    template.structure.build(
+                        loreVars.mapValues { it.value.toMutableList() }.toMutableMap()
+                    )
+                )
+            }
+        }
+        return DisplayProduct(name, lore, nbt)
+    }
+
+    private fun loadNbtTemplates(): Map<String, NbtTemplate> {
+        val section = config.getConfigurationSection("nbt")
+        if (section == null) {
+            require(!config.contains("nbt")) { "$id.nbt 必须是配置节点" }
+            return emptyMap()
+        }
+        return buildMap {
+            section.getKeys(false).forEach { key ->
+                val path = "$id.nbt.$key"
+                val template = when (val raw = section.get(key)) {
+                    is String -> NbtTemplate.Text(StructureSingle(ColorUtil.colored(raw)))
+                    is List<*> -> {
+                        val lines = raw.mapIndexed { index, value ->
+                            require(value is String) {
+                                "$path[$index] 必须是字符串"
+                            }
+                            ColorUtil.colored(value)
+                        }
+                        NbtTemplate.TextList(StructureList(lines))
+                    }
+                    else -> throw IllegalArgumentException("$path 必须是字符串或字符串列表")
+                }
+                put(key, template)
+            }
+        }
+    }
+
+    private sealed interface NbtTemplate {
+        data class Text(val structure: StructureSingle) : NbtTemplate
+        data class TextList(val structure: StructureList) : NbtTemplate
     }
 
     override fun toString(): String = "Display(id=$id)"

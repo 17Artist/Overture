@@ -38,6 +38,15 @@ class StructureListTest {
             structure.build(variables)
         )
         assertEquals(setOf("example:item_desc"), structure.listVariableNames)
+        assertEquals(setOf("example:item_desc"), structure.variableNames)
+    }
+
+    @Test
+    fun `collects scalar and expanded variables from list templates`() {
+        val structure = StructureList(listOf("<title>", "<example:description...>"))
+
+        assertEquals(setOf("title", "example:description"), structure.variableNames)
+        assertEquals(setOf("example:description"), structure.listVariableNames)
     }
 
     @Test

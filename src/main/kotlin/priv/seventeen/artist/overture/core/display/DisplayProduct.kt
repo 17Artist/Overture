@@ -21,5 +21,6 @@ package priv.seventeen.artist.overture.core.display
  */
 data class DisplayProduct(
     val name: String?,
-    val lore: List<String>
+    val lore: List<String>,
+    val nbt: Map<String, DisplayNbtValue>
 )

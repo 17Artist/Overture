@@ -26,6 +26,17 @@ class StructureList(templates: List<String>) {
 
     private val parsedLines: List<List<VariableReader.Part>> = templates.map { reader.parse(it) }
 
+    /** 模板中使用的全部变量。 */
+    val variableNames: Set<String> = parsedLines
+        .flatten()
+        .mapNotNullTo(linkedSetOf()) { part ->
+            when (part) {
+                is VariableReader.Part.Variable -> part.name
+                is VariableReader.Part.ListVariable -> part.name
+                is VariableReader.Part.Text -> null
+            }
+        }
+
     /** 模板中使用的列表展开变量。 */
     val listVariableNames: Set<String> = parsedLines
         .flatten()

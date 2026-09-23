@@ -11,6 +11,16 @@ weapon_display:
     - "&7耐久: <durability>"
     - ""
     - "<item_extra...>"
+  # ArcartX Tooltip 可通过 item.getNBT("render.tooltip_title") 与
+  # item.getNBTList("render.tooltip_lines") 读取这里的渲染结果。
+  nbt:
+    tooltip_title: "<item_name> <item_level>"
+    tooltip_lines:
+      - "<item_desc...>"
+      - ""
+      - "&7等级: &f<level_display>"
+      - "&7攻击力: &f+<damage_display>"
+      - "&7耐久: <durability>"
 
 simple_display:
   name: "<item_name>"

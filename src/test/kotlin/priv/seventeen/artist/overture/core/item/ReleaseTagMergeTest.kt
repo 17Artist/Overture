@@ -48,4 +48,33 @@ class ReleaseTagMergeTest {
         assertEquals(1, fresh.getCompound(ItemKey.ROOT).getCompound(ItemKey.DATA).getInt("uses"))
         assertTrue("stale" !in fresh.getCompound(ItemKey.ROOT))
     }
+
+    @Test
+    fun `release merge replaces render nbt produced after initial save`() {
+        val release = ItemTag().apply {
+            putCompound("render", ItemTag().apply { putString("title", "new") })
+        }
+        val fresh = ItemTag().apply {
+            putCompound("render", ItemTag().apply { putString("stale", "old") })
+            putString("native-key", "kept")
+        }
+
+        mergeDisplayNbtAfterRelease(fresh, release)
+
+        assertEquals("new", fresh.getCompound("render").getString("title"))
+        assertTrue("stale" !in fresh.getCompound("render"))
+        assertEquals("kept", fresh.getString("native-key"))
+    }
+
+    @Test
+    fun `release merge removes stale render nbt when new display omits it`() {
+        val release = ItemTag()
+        val fresh = ItemTag().apply {
+            putCompound("render", ItemTag().apply { putString("stale", "old") })
+        }
+
+        mergeDisplayNbtAfterRelease(fresh, release)
+
+        assertTrue("render" !in fresh)
+    }
 }

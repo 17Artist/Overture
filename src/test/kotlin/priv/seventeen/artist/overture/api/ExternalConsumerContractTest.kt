@@ -63,7 +63,8 @@ class ExternalConsumerContractTest {
         events.forEach { event ->
             assertContains(fixture, event, message = "external fixture does not listen to: $event")
         }
-        assertContains(fixture, "val.item.durability()")
+        assertContains(read("src/main/resources/displays/example_advanced.yml"), "val.item.durability()")
+        assertContains(fixture, "ActionExecutor.INSTANCE.evaluateCondition(")
         assertFalse(fixture.contains("hasStaticNamespace(\"overture\") &&"))
 
         val oldCall = Regex("""\b(?:overture_item|overture_cooldown|overture_potion)\.|\boverture\.(?:sendMessage|playSound|runCommand|broadcast|cancel)\s*\(|\bval\.(?:event|vars)\b""")
