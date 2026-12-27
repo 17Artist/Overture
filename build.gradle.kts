@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "priv.seventeen.artist.overture"
-version = providers.gradleProperty("version").getOrElse("1.0.3")
+version = providers.gradleProperty("version").getOrElse("1.0.4")
 
 blink {
     name.set("Overture")

@@ -27,13 +27,14 @@ command:
 
   op-only: "%prefix%&c该命令仅限 OP 使用"
   player-only: "%prefix%&c该命令必须由游戏内 OP 玩家执行"
-  player-not-found: "%prefix%&c未找到玩家 &f%player%"
+  player-not-found: "%prefix%&c无法确认玩家 &f%player%&c，请核对完整玩家名并确认对方在本服在线。"
   item-not-found: "%prefix%&c未找到物品 &f%item%"
   definition-not-found: "%prefix%&c物品定义不存在：&f%item%"
   hold-item: "%prefix%&c请先手持一个物品"
   not-overture-item: "%prefix%&c手持物品不是 Overture 物品"
 
   give:
+    invalid-arguments: "%prefix%&c请填写完整的玩家名，名字中不能有空格。数量只能填一次。"
     success: "%prefix%&a已将 &f%amount%x %item% &a发放给 &f%player%"
     failed: "%prefix%&c物品发放失败"
   get:

@@ -33,6 +33,7 @@ import priv.seventeen.artist.overture.OvertureConfig
 import priv.seventeen.artist.overture.api.OvertureAPI
 import priv.seventeen.artist.overture.core.item.ItemSerializer
 import priv.seventeen.artist.overture.core.item.ItemStream
+import priv.seventeen.artist.overture.core.manager.GiveTarget
 import priv.seventeen.artist.overture.core.manager.ItemManager
 import priv.seventeen.artist.overture.core.manager.LoaderManager
 import priv.seventeen.artist.overture.core.display.RenderEntryRegistry
@@ -51,6 +52,7 @@ object OvertureCommand {
 
     private const val FALLBACK_PREFIX = "overture"
     private val commandLabels = setOf("overture", "ot", "oi")
+    private val giveAmount = Regex("""[+-]?\p{Nd}+(?:\.\p{Nd}*)?""")
 
     private fun message(path: String, vararg placeholders: Pair<String, Any?>): String =
         LanguageManager.text(path, *placeholders)
@@ -72,13 +74,18 @@ object OvertureCommand {
                 .command("give", message("command.description.give"), args = arrayOf("item", "?player", "?amount"), sender = SenderType.OP) { ctx ->
                     val itemId = ctx.arg(0)
                     val targetName = if (ctx.size > 1) ctx.arg(1) else null
+                    // “青 松 [2]”可能是拆开的玩家名，“青 2 3”也无法确定哪个数字才是数量。
+                    // 数量明确时仍由 Blink 解析，忽略其后的非数量参数。
+                    if ((ctx.size > 2 && !giveAmount.matches(ctx.arg(2))) ||
+                        (3 until ctx.size).any { giveAmount.matches(ctx.arg(it)) }
+                    ) {
+                        ctx.reply(message("command.give.invalid-arguments"))
+                        return@command
+                    }
                     val amount = ctx.argInt(2, 1)
 
-                    val target = if (targetName != null) {
-                        Bukkit.getPlayer(targetName)
-                    } else {
-                        ctx.player
-                    }
+                    val named = targetName?.let { GiveTarget.named(it) }
+                    val target = if (targetName == null) ctx.player else named?.player
 
                     if (target == null) {
                         ctx.reply(message("command.player-not-found", "player" to (targetName ?: word("common.unknown"))))
@@ -90,7 +97,11 @@ object OvertureCommand {
                         return@command
                     }
 
-                    val success = ItemManager.give(target, itemId, amount)
+                    val success = if (named == null) {
+                        ItemManager.give(target, itemId, amount)
+                    } else {
+                        ItemManager.give(named, itemId, amount)
+                    }
                     if (success) {
                         ctx.reply(message("command.give.success", "amount" to amount, "item" to itemId, "player" to target.name))
                     } else {

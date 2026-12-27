@@ -145,14 +145,22 @@ object ItemManager {
         return stream.toItemStack(player)
     }
 
-    fun give(player: Player, id: String, amount: Int = 1): Boolean {
+    fun give(player: Player, id: String, amount: Int = 1): Boolean =
+        give(player, id, amount, null)
+
+    internal fun give(target: GiveTarget, id: String, amount: Int): Boolean =
+        give(target.player, id, amount, target)
+
+    private fun give(player: Player, id: String, amount: Int, target: GiveTarget?): Boolean {
         if (amount <= 0) return false
         val itemStack = generate(id, player) ?: return false
+        // 只有按名发放需要在插件回调后复核原连接。
+        if (target != null && !target.isCurrent()) return false
         itemStack.amount = amount
 
         val event = ItemGiveEvent(player, id, itemStack)
         Bukkit.getPluginManager().callEvent(event)
-        if (event.isCancelled) return false
+        if (event.isCancelled || (target != null && !target.isCurrent())) return false
 
         val remaining = player.inventory.addItem(event.itemStack)
         remaining.values.forEach { overflow ->

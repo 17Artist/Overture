@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Maven release version (for example 1.0.3)
+        description: Maven release version (for example 1.0.4)
         required: true
         type: string
 
